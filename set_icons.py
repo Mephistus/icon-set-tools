@@ -28,7 +28,7 @@ def iter_folders(root, deep=False):
             if os.path.isdir(full_path):
                 yield full_path
 
-def set_folder_icon(folder_path, reroll=False):
+def set_folder_icon(folder_path, reroll=False, image_name=None):
     icon_path = os.path.join(folder_path, "folder_icon.ico")
 
     # By default, preserve thumbnails that were already generated.
@@ -50,8 +50,14 @@ def set_folder_icon(folder_path, reroll=False):
             ctypes.windll.kernel32.SetFileAttributesW(path, 0x80) # Reset to Normal
             os.remove(path)
 
-    # --- STEP 1: FIND A NEW RANDOM IMAGE ---
-    random_img_path = os.path.join(folder_path, random.choice(images))
+    # --- STEP 1: SELECT THE REQUESTED IMAGE OR FALL BACK TO RANDOM ---
+    selected_image = next(
+        (name for name in images if image_name and name.casefold() == image_name.casefold()),
+        None,
+    )
+    if selected_image is None:
+        selected_image = random.choice(images)
+    random_img_path = os.path.join(folder_path, selected_image)
 
     # --- STEP 2: PROCESS IMAGE ---
     with Image.open(random_img_path) as img:
@@ -100,6 +106,11 @@ parser.add_argument(
     action="store_true",
     help="regenerate thumbnails even when a folder already has one",
 )
+parser.add_argument(
+    "--image",
+    metavar="FILENAME",
+    help="prefer this image filename in each folder; use a random image if it is missing",
+)
 args = parser.parse_args()
 
 print(f"Working in: {AUTO_ROOT}")
@@ -109,7 +120,11 @@ print("Scope: all nested subfolders" if args.deep else "Scope: immediate subfold
 for full_path in iter_folders(AUTO_ROOT, deep=args.deep):
     folder = os.path.relpath(full_path, AUTO_ROOT)
     try:
-        generated = set_folder_icon(full_path, reroll=args.reroll)
+        generated = set_folder_icon(
+            full_path,
+            reroll=args.reroll,
+            image_name=args.image,
+        )
         if generated:
             action = "Rerolled" if args.reroll else "Created"
             print(f"{action} icon for: {folder}")
