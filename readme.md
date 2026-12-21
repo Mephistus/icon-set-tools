@@ -1,6 +1,6 @@
 # Icon Set Tools: Folder Icon Reroller
 
-This script automatically updates Windows folder icons by picking an image from within each subfolder. By default it chooses randomly; you can also prefer a specific filename in every folder. It crops the image to a square, converts it to a high-quality `.ico` file, and handles the `desktop.ini` configuration and file attributes automatically.
+This script automatically updates Windows folder icons by picking an image from within each subfolder. It chooses randomly by default, and you can also prefer a specific filename in every folder. It frames detected faces in the square crop, converts the crop to an `.ico` file, and handles the `desktop.ini` configuration and file attributes automatically.
 
 ## Before
 ![Before](screenshots/ss1.jpg)
@@ -8,31 +8,44 @@ This script automatically updates Windows folder icons by picking an image from 
 ![After](screenshots/ss2.jpg)
 
 ## How it Works
-1. **Cleanup:** Removes any existing `folder_icon.ico` or `desktop.ini` files.
-2. **Selection:** Uses the requested image filename if present, otherwise randomly selects a `.jpg`, `.jpeg`, `.png`, or `.bmp` from the subfolder.
-3. **Processing:** Crops the image to 1:1 and resizes to 256x256.
-4. **Configuration:** Generates `desktop.ini` and sets Windows System/Hidden attributes.
-5. **Refresh:** Triggers a shell notification to update icons immediately.
+1. **Image selection** uses the requested file when it can be read. Otherwise, it checks the folder's `.jpg`, `.jpeg`, `.png`, and `.bmp` files in random order for a detectable face. If the folder has no readable images, it searches its subfolders in random order and can descend several levels. It uses the first readable image it tried when no face is detected in the search.
+2. **Image processing** uses YuNet to detect faces, including faces turned to the side. It centers a square crop on the largest detected face and leaves some space around it. For images without a detected face, it crops from the center. The crop is resized to 256×256.
+3. **Configuration** writes the icon and `desktop.ini`, replacing any existing versions, and sets the Windows file attributes.
+4. **Refresh** triggers a shell notification to update icons immediately.
 
 ## Requirements
 * **Windows OS**
 * **Python 3.x**
-* **Pillow (PIL)**
+* **Pillow and OpenCV 4.10 or later in the 4.x series**
 
-  ```pip install Pillow```
+  ```sh
+  python -m pip install Pillow "opencv-python-headless>=4.10,<5"
+  ```
 
-## Usage
-1. Place `set_icons.py` in the root directory.
-2. Run `run.bat` or `python set_icons.py`.
+## Run from any folder
+
+Keep the script and model in this project and add its `bin` directory to your Windows user PATH. Open a new terminal and run `set-icons` from the folder containing your photo subfolders.
+
+```powershell
+set-icons --deep --reroll
+```
+
+Use `set-icons --root "D:\Photo Collection" --deep --reroll` to choose a collection from another directory.
+
+## Run from the script folder
+
+1. Place `set_icons.py` and `face_detection_yunet_2023mar.onnx` together in the root directory.
+2. Run `run.bat` or `python set_icons.py`. The batch launcher accepts the same flags and keeps the window open after the command finishes.
 
 By default, only immediate subfolders are processed, and existing icons are preserved.
 
 * `python set_icons.py -d` (or `--deep`): process all nested subfolders at every depth.
 * `python set_icons.py -r` (or `--reroll`): regenerate existing icons.
 * `python set_icons.py -d -r`: regenerate icons throughout the folder tree.
-* `python set_icons.py --image cover.jpg`: use `cover.jpg` in each folder when present; otherwise pick a random supported image.
+* `run.bat --deep --reroll`: regenerate icons throughout the folder tree and keep the output visible.
+* `python set_icons.py --image cover.jpg`: use `cover.jpg` in each folder when present, or search in random order for an image with a face.
 * `python set_icons.py -d --image cover.jpg`: apply the same preference throughout the folder tree.
 
-The `--image` value is a filename inside each folder, not a shared image path. Filename matching ignores letter case. Folders without supported images are skipped,
-but deep mode still visits their subfolders. Deep mode skips symbolic links and directory
-junctions to avoid loops.
+The `--image` value is matched against filenames within source folders, ignoring letter case. The subfolder search works in both modes. `--deep` also generates separate icons for the nested folders it visits. Both nested traversals skip symbolic links and directory junctions.
+
+The bundled YuNet face detector runs locally and is distributed under the MIT license. [Model source](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) · [License](YuNet-LICENSE.txt)

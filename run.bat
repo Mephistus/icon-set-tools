@@ -1,12 +1,11 @@
 @echo off
+setlocal
 title Icon Reroller
-echo Starting Icon Reroll...
-echo.
 
- Runs the script using the python command
-python set_icons.py
+python "%~dp0set_icons.py" %*
+set "icon_exit_code=%errorlevel%"
+if not "%icon_exit_code%"=="0" echo Icon Reroller exited with code %icon_exit_code%.
 
 echo.
-echo Finished! 
-echo If icons don't update, press F5 in the folder.
 pause
+exit /b %icon_exit_code%
